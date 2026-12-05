@@ -12,7 +12,7 @@ class HomeScreen(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
 
-        label = QLabel("Cool app")
+        label = QLabel("Welcome to AtestGG!")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label)
 
@@ -39,7 +39,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("AtestGG")
-        self.resize(500, 500)
+        self.resize(1000, 750)
 
         self.stack = QStackedWidget()
         self.home = HomeScreen(self.show_settings)
@@ -59,19 +59,32 @@ class MainWindow(QMainWindow):
 
     def create_menus(self):
         file_menu = self.menuBar().addMenu("&File")
-
+        
         select_folder_action = QAction("&Select folder", self)
         file_menu.addAction(select_folder_action)
-
+        
         view_menu = self.menuBar().addMenu("&View")
-
+        
         home_action = QAction("&Home", self)
         home_action.triggered.connect(self.show_home)
         view_menu.addAction(home_action)
-
+        
+        generate_tests_action = QAction("&Generate tests", self)
+        # generate_tests_action.triggered.connect()
+        view_menu.addAction(generate_tests_action)
+        
+        grade_tests_action = QAction("&Grade tests", self)
+        # grade_tests_action.triggered.connect()
+        view_menu.addAction(grade_tests_action)
+        
         settings_action = QAction("&Settings", self)
         settings_action.triggered.connect(self.show_settings)
         view_menu.addAction(settings_action)
+        
+        app_credits_action = QAction("&Credits", self)
+        # app_credits_action.triggered.connect()
+        view_menu.addAction(app_credits_action)
+        
 
 def run():
     app = QApplication(sys.argv)

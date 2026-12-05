@@ -35,7 +35,7 @@ def generate_question_header(number):
     return PdfReader(buf).pages[0]
 
 
-folder = Path("~/Documents/AtestGG test/").expanduser()
+folder = Path("~/Documents/AtestGG test/pdf").expanduser()
 if Path.exists(folder.joinpath("output.pdf")):
     Path.unlink(folder.joinpath("output.pdf"))
 
