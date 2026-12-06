@@ -1,11 +1,36 @@
 import sys
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton,
-    QStackedWidget, QVBoxLayout, QWidget, QFileDialog
+    QStackedWidget, QVBoxLayout, QWidget, QFileDialog, QHBoxLayout
 )
 from PySide6.QtGui import QAction
 from PySide6.QtCore import Qt
 from pathlib import Path
+
+
+def open_file():
+    path, _ = QFileDialog.getOpenFileName(None, "Choose a file", str(Path.home()),
+                                          "Word file (*.docx);;Pdf files (*.pdf);;All files (*)")
+    if path:
+        return path
+    else:
+        return None
+
+def open_files():
+    paths, _ = QFileDialog.getOpenFileNames(None, "Choose files", str(Path.home()),
+                                            "Word file (*.docx);;Pdf files (*.pdf);;All files (*)")
+    if paths:
+        return paths
+    else:
+        return None
+
+def choose_save_location():
+    save_path, _ = QFileDialog.getSaveFileName(None, "Save as", str(Path.home()),
+                                            "Word file (*.docx);;Pdf files (*.pdf)")
+    if save_path:
+        return save_path
+    else:
+        return None
 
 
 class HomeScreen(QWidget):
@@ -29,20 +54,25 @@ class HomeScreen(QWidget):
 class GenerateScreen(QWidget):
     def __init__(self):
         super().__init__()
-        layout = QVBoxLayout(self)
+        main = QHBoxLayout(self)
+        first_column = QVBoxLayout()
+        main.addLayout(first_column)
         
         label = QLabel("Generate tests")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(label)
+        first_column.addStretch()
+        first_column.addWidget(label)
         
-        button = QPushButton("Pick a file")
-        button.clicked.connect(self.pick_file)
-        layout.addWidget(button)
-        
-    def pick_file(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Choose a file", str(Path.home()), "Word files (*.docx *.doc);;All files (*)")
-        if path:
-            print(path)
+        buttons = QVBoxLayout()
+        buttons.addStretch()
+        open_header_files = QPushButton("Open header file")
+        open_header_files.clicked.connect(open_file)
+        buttons.addWidget(open_header_files)
+        open_tests_files = QPushButton("Open tests files")
+        open_tests_files.clicked.connect(open_files)
+        buttons.addWidget(open_tests_files)
+        buttons.addWidget(QPushButton("Choose output file location"))
+        first_column.addLayout(buttons)
 
 
 class SettingsScreen(QWidget):
