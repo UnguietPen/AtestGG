@@ -1,11 +1,13 @@
 import sys
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton,
-    QStackedWidget, QVBoxLayout, QWidget, QFileDialog, QHBoxLayout
+    QStackedWidget, QVBoxLayout, QWidget, QFileDialog,
+    QHBoxLayout, QTableWidget, QTableWidgetItem, QSpinBox
 )
 from PySide6.QtGui import QAction
 from PySide6.QtCore import Qt
 from pathlib import Path
+from file_tools import topic_counter_old
 
 
 def open_file():
@@ -18,7 +20,7 @@ def open_file():
 
 def open_files():
     paths, _ = QFileDialog.getOpenFileNames(None, "Choose files", str(Path.home()),
-                                            "Word file (*.docx);;Pdf files (*.pdf);;All files (*)")
+                                            "Word files (*.docx);;Pdf files (*.pdf);;All files (*)")
     if paths:
         return paths
     else:
@@ -26,7 +28,7 @@ def open_files():
 
 def choose_save_location():
     save_path, _ = QFileDialog.getSaveFileName(None, "Save as", str(Path.home()),
-                                            "Word file (*.docx);;Pdf files (*.pdf)")
+                                            "Word file (*.docx);;Pdf file (*.pdf)")
     if save_path:
         return save_path
     else:
@@ -54,25 +56,55 @@ class HomeScreen(QWidget):
 class GenerateScreen(QWidget):
     def __init__(self):
         super().__init__()
-        main = QHBoxLayout(self)
+        main = QHBoxLayout(self)    # The main layout that arranges the columns horizontally
         first_column = QVBoxLayout()
         main.addLayout(first_column)
         
-        label = QLabel("Generate tests")
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        first_column.addStretch()
-        first_column.addWidget(label)
+        question_number = QHBoxLayout()
+        question_number_label = QLabel("Total number of questions:")
+        self.question_number_spin = QSpinBox()
+        self.question_number_spin.setMinimum(1)
+        self.question_number_spin.setValue(10)
+        question_number.addWidget(question_number_label, 7)
+        question_number.addWidget(self.question_number_spin, 3)
+        first_column.addLayout(question_number)
         
-        buttons = QVBoxLayout()
+        tables = QVBoxLayout()
+        topics_label = QLabel("Number of questions on each topic (leave -1 for a random amount for each test):")
+        tables.addWidget(topics_label)
+        self.table_topics = QTableWidget(0, 3)
+        self.table_topics.setHorizontalHeaderLabels(["Files", "Topic", "Amount"]) # To-do: finish the table
+        tables.addWidget(self.table_topics)
+        first_column.addLayout(tables, 1)
+        
+        buttons = QVBoxLayout() # This layout is located inside the first column and contains the buttons to select files
         buttons.addStretch()
         open_header_files = QPushButton("Open header file")
         open_header_files.clicked.connect(open_file)
         buttons.addWidget(open_header_files)
-        open_tests_files = QPushButton("Open tests files")
-        open_tests_files.clicked.connect(open_files)
+        open_tests_files = QPushButton("Open test files")
+        open_tests_files.clicked.connect(self.open_test_files_button_action)
         buttons.addWidget(open_tests_files)
         buttons.addWidget(QPushButton("Choose output file location"))
-        first_column.addLayout(buttons)
+        first_column.addLayout(buttons, 3)
+    
+    def open_test_files_button_action(self):
+        files = open_files()
+        if files is None:
+            return
+        self.table_topics.blockSignals(True)
+        topics = topic_counter_old(files)
+        self.table_topics.setRowCount(len(topics))
+        for r, t in enumerate(topics):
+            print(topics[t])
+            print("bruh")
+            values = (str(topics[t]), t, "-1")
+            for c, v in enumerate(values):
+                item = QTableWidgetItem(v)
+                if c != 2:
+                    item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.table_topics.setItem(r, c, item)
+        self.table_topics.blockSignals(False)
 
 
 class SettingsScreen(QWidget):

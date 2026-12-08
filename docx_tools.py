@@ -8,7 +8,11 @@ if Path.exists(folder.joinpath("output.docx")):
     Path.unlink(folder.joinpath("output.docx"))
 files = sorted(folder.glob("*.docx"))
 
-def add_prefix(file, number, level):    # Question number and type
+def add_prefix(file, number, level):
+    """
+    A function to add the question number and level in front of the question text
+    A question level is basically used to indicate how many points that question is worth
+    """
     p = next((p for p in file.paragraphs if p.text.strip()), None)
     if p is None:
         return
@@ -23,6 +27,9 @@ def add_prefix(file, number, level):    # Question number and type
         first_run._r.addprevious(new_run._r)
 
 def merge(files):
+    """
+    This function, as you might have guessed merges the given files into one (shocking, I know)
+    """
     docs = []
     for i in range(len(files)):
         d = Document(files[i])
