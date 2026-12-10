@@ -2,7 +2,8 @@ import sys
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton,
     QStackedWidget, QVBoxLayout, QWidget, QFileDialog,
-    QHBoxLayout, QTableWidget, QTableWidgetItem, QSpinBox
+    QHBoxLayout, QTableWidget, QTableWidgetItem, QSpinBox,
+    QCheckBox, QMessageBox
 )
 from PySide6.QtGui import QAction
 from PySide6.QtCore import Qt
@@ -56,6 +57,9 @@ class HomeScreen(QWidget):
 class GenerateScreen(QWidget):
     def __init__(self):
         super().__init__()
+        
+        self.topics_question_numbers = []
+        
         main = QHBoxLayout(self)    # The main layout that arranges the columns horizontally
         first_column = QVBoxLayout()
         main.addLayout(first_column)
@@ -69,24 +73,42 @@ class GenerateScreen(QWidget):
         question_number.addWidget(self.question_number_spin, 3)
         first_column.addLayout(question_number)
         
-        tables = QVBoxLayout()
-        topics_label = QLabel("Number of questions on each topic (leave -1 for a random amount for each test):")
-        tables.addWidget(topics_label)
+        tables = QHBoxLayout()
+        
+        topics_table_layout = QVBoxLayout()
+        topics_label = QLabel("Number of questions on each topic (leave -1 for a random amount for each test):", wordWrap=True)
+        topics_table_layout.addWidget(topics_label)
         self.table_topics = QTableWidget(0, 3)
         self.table_topics.setHorizontalHeaderLabels(["Files", "Topic", "Amount"]) # To-do: finish the table
-        tables.addWidget(self.table_topics)
+        topics_table_layout.addWidget(self.table_topics)
+        self.table_topics.cellChanged.connect(self.topic_table_cell_edited)
+        
+        levels_table_layout = QVBoxLayout()
+        levels_label = QLabel("Number of questions on each topic's level (leave -1 for a random amount for each test):", wordWrap=True)
+        levels_table_layout.addWidget(levels_label)
+        self.table_levels = QTableWidget(0, 5)
+        self.table_levels.setHorizontalHeaderLabels(["topic", "1", "2", "3", "4"])
+        levels_table_layout.addWidget(self.table_levels)
+        
+        tables.addLayout(topics_table_layout)
+        tables.addLayout(levels_table_layout)
         first_column.addLayout(tables, 1)
         
         buttons = QVBoxLayout() # This layout is located inside the first column and contains the buttons to select files
         buttons.addStretch()
         open_header_files = QPushButton("Open header file")
-        open_header_files.clicked.connect(open_file)
+        open_header_files.clicked.connect(self.open_header_file_button_action)
         buttons.addWidget(open_header_files)
         open_tests_files = QPushButton("Open test files")
         open_tests_files.clicked.connect(self.open_test_files_button_action)
         buttons.addWidget(open_tests_files)
-        buttons.addWidget(QPushButton("Choose output file location"))
+        choose_save_location_button = QPushButton("Choose output file location")
+        choose_save_location_button.clicked.connect(choose_save_location)
+        buttons.addWidget(choose_save_location_button)
         first_column.addLayout(buttons, 3)
+    
+    def open_header_file_button_action(self):
+        open_file()
     
     def open_test_files_button_action(self):
         files = open_files()
@@ -99,12 +121,34 @@ class GenerateScreen(QWidget):
             print(topics[t])
             print("bruh")
             values = (str(topics[t]), t, "-1")
+            self.topics_question_numbers.append(-1)
             for c, v in enumerate(values):
                 item = QTableWidgetItem(v)
                 if c != 2:
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.table_topics.setItem(r, c, item)
         self.table_topics.blockSignals(False)
+    
+    def topic_table_cell_edited(self, r, c):
+        if c != 2:
+            return
+        item = self.table_topics.item(r, c)
+        text = item.text().strip()
+        if not text.isdigit() or int(text) < -1:
+            self.table_topics.blockSignals(True)
+            item.setText("-1")
+            self.table_topics.blockSignals(False)
+            return
+        self.topics_question_numbers[r] = int(text)
+        total = sum(self.topics_question_numbers)
+        if total > self.question_number_spin.value():
+            amount = total - self.question_number_spin.value()
+            QMessageBox.warning(self, "Warning", f"Entered number of questions across all topics is greater than the entered total question amount! (by {amount})")
+            self.topics_question_numbers[r] = -1
+            self.table_topics.blockSignals(True)
+            item.setText("-1")
+            self.table_topics.blockSignals(False)
+            return
 
 
 class SettingsScreen(QWidget):
