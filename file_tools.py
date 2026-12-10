@@ -1,27 +1,16 @@
-from pathlib import Path
-
-
-def topic_counter_old(files):
+def question_counter_old(files):
     topics = {}
     for f in files:
-        s = f.rfind("/")
-        fs = f[s+1::]
-        t = fs[1:3]
-        if t not in topics:
-            topics[t] = 1
+        start = f.rfind("/")
+        file_name = f[start+1::]
+        level = file_name[0]
+        topic = file_name[1:3]
+        if topic not in topics:
+            topics[topic] = {"total":1}
         else:
-            topics[t] += 1
+            topics[topic]["total"] += 1
+        if level not in topics[topic]:
+            topics[topic][level] = 1
+        else:
+            topics[topic][level] += 1
     return topics
-
-
-def level_counter_old(files):
-    levels = {}
-    for f in files:
-        s = f.rfind("/")
-        fs = f[s+1::]
-        l = fs[0]
-        if l not in levels:
-            levels[l] = 1
-        else:
-            levels[l] += 1
-    return levels

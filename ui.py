@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QAction
 from PySide6.QtCore import Qt
 from pathlib import Path
-from file_tools import topic_counter_old
+from file_tools import question_counter_old
 
 
 def open_file():
@@ -78,17 +78,17 @@ class GenerateScreen(QWidget):
         topics_table_layout = QVBoxLayout()
         topics_label = QLabel("Number of questions on each topic (leave -1 for a random amount for each test):", wordWrap=True)
         topics_table_layout.addWidget(topics_label)
-        self.table_topics = QTableWidget(0, 3)
-        self.table_topics.setHorizontalHeaderLabels(["Files", "Topic", "Amount"]) # To-do: finish the table
-        topics_table_layout.addWidget(self.table_topics)
-        self.table_topics.cellChanged.connect(self.topic_table_cell_edited)
+        self.topics_table = QTableWidget(0, 3)
+        self.topics_table.setHorizontalHeaderLabels(["Files", "Topic", "Amount"]) # To-do: finish the table
+        topics_table_layout.addWidget(self.topics_table)
+        self.topics_table.cellChanged.connect(self.topic_table_cell_edited)
         
         levels_table_layout = QVBoxLayout()
         levels_label = QLabel("Number of questions on each topic's level (leave -1 for a random amount for each test):", wordWrap=True)
         levels_table_layout.addWidget(levels_label)
-        self.table_levels = QTableWidget(0, 5)
-        self.table_levels.setHorizontalHeaderLabels(["topic", "1", "2", "3", "4"])
-        levels_table_layout.addWidget(self.table_levels)
+        self.levels_table = QTableWidget(0, 5)
+        self.levels_table.setHorizontalHeaderLabels(["topic", "1", "2", "3", "4"])
+        levels_table_layout.addWidget(self.levels_table)
         
         tables.addLayout(topics_table_layout)
         tables.addLayout(levels_table_layout)
@@ -114,30 +114,31 @@ class GenerateScreen(QWidget):
         files = open_files()
         if files is None:
             return
-        self.table_topics.blockSignals(True)
-        topics = topic_counter_old(files)
-        self.table_topics.setRowCount(len(topics))
+        self.topics_table.blockSignals(True)
+        
+        # Filling the self.topics_table
+        topics = question_counter_old(files)
+        self.topics_table.setRowCount(len(topics))
         for r, t in enumerate(topics):
-            print(topics[t])
-            print("bruh")
-            values = (str(topics[t]), t, "-1")
+            values = (str(topics[t]["total"]), t, "-1")
             self.topics_question_numbers.append(-1)
             for c, v in enumerate(values):
                 item = QTableWidgetItem(v)
                 if c != 2:
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.table_topics.setItem(r, c, item)
-        self.table_topics.blockSignals(False)
+                self.topics_table.setItem(r, c, item)
+        self.topics_table.blockSignals(False)
+        
     
     def topic_table_cell_edited(self, r, c):
         if c != 2:
             return
-        item = self.table_topics.item(r, c)
+        item = self.topics_table.item(r, c)
         text = item.text().strip()
         if not text.isdigit() or int(text) < -1:
-            self.table_topics.blockSignals(True)
+            self.topics_table.blockSignals(True)
             item.setText("-1")
-            self.table_topics.blockSignals(False)
+            self.topics_table.blockSignals(False)
             return
         self.topics_question_numbers[r] = int(text)
         total = sum(self.topics_question_numbers)
@@ -145,9 +146,9 @@ class GenerateScreen(QWidget):
             amount = total - self.question_number_spin.value()
             QMessageBox.warning(self, "Warning", f"Entered number of questions across all topics is greater than the entered total question amount! (by {amount})")
             self.topics_question_numbers[r] = -1
-            self.table_topics.blockSignals(True)
+            self.topics_table.blockSignals(True)
             item.setText("-1")
-            self.table_topics.blockSignals(False)
+            self.topics_table.blockSignals(False)
             return
 
 
