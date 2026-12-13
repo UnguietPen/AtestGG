@@ -10,10 +10,11 @@ from PySide6.QtGui import QAction
 from PySide6.QtCore import Qt
 from pathlib import Path
 from file_tools import question_counter_old
+from i18n import setup, _
 
 
 def open_file():
-    path, _ = QFileDialog.getOpenFileName(None, "Choose a file", str(Path.home()),
+    path, i = QFileDialog.getOpenFileName(None, _("Choose a file"), str(Path.home()),
                                           "Word file (*.docx);;Pdf files (*.pdf);;All files (*)")
     if path:
         return path
@@ -21,7 +22,7 @@ def open_file():
         return None
 
 def open_files():
-    paths, _ = QFileDialog.getOpenFileNames(None, "Choose files", str(Path.home()),
+    paths, i = QFileDialog.getOpenFileNames(None, _("Choose files"), str(Path.home()),
                                             "Word files (*.docx);;Pdf files (*.pdf);;All files (*)")
     if paths:
         return paths
@@ -29,7 +30,7 @@ def open_files():
         return None
 
 def choose_save_location():
-    save_path, _ = QFileDialog.getSaveFileName(None, "Save as", str(Path.home()),
+    save_path, i = QFileDialog.getSaveFileName(None, _("Save as"), str(Path.home()),
                                             "Word file (*.docx);;Pdf file (*.pdf)")
     if save_path:
         return save_path
@@ -53,7 +54,7 @@ class GenerateScreen(QWidget):
         main.addLayout(first_column)
         
         question_number = QHBoxLayout()
-        question_number_label = QLabel("Total number of questions:")
+        question_number_label = QLabel(_("Total number of questions:"))
         self.question_number_spin = QSpinBox()
         self.question_number_spin.setMinimum(1)
         self.question_number_spin.setValue(10)
@@ -64,15 +65,15 @@ class GenerateScreen(QWidget):
         tables = QHBoxLayout()
         
         topics_table_layout = QVBoxLayout()
-        topics_label = QLabel("Number of questions on each topic (leave -1 for a random amount for each test):", wordWrap=True)
+        topics_label = QLabel(_("Number of questions on each topic (leave -1 for a random amount for each test):"), wordWrap=True)
         topics_table_layout.addWidget(topics_label)
         self.topics_table = QTableWidget(0, 3)
-        self.topics_table.setHorizontalHeaderLabels(["Files", "Topic", "Amount"]) # To-do: finish the table
+        self.topics_table.setHorizontalHeaderLabels([_("Files"), _("Topic"), _("Amount")]) # To-do: finish the table
         topics_table_layout.addWidget(self.topics_table)
         self.topics_table.cellChanged.connect(self.topic_table_cell_edited)
         
         levels_tables_layout = QVBoxLayout()
-        self.levels_label = QLabel("Number of questions of each level (leave -1 for a random amount for each test):", wordWrap=True)
+        self.levels_label = QLabel(_("Number of questions of each level (leave -1 for a random amount for each test):"), wordWrap=True)
         levels_tables_layout.addWidget(self.levels_label)
         
         levels_tables_stack = QStackedWidget()
@@ -81,7 +82,7 @@ class GenerateScreen(QWidget):
         self.levels_table_total.setHorizontalHeaderLabels(["1", "2", "3"])
         
         self.levels_table_per_topic = QTableWidget(0, 4)
-        self.levels_table_per_topic.setHorizontalHeaderLabels(["Topic", "1", "2", "3"])
+        self.levels_table_per_topic.setHorizontalHeaderLabels([_("Topic"), "1", "2", "3"])
         
         levels_tables_stack.addWidget(self.levels_table_total)
         levels_tables_stack.addWidget(self.levels_table_per_topic)
@@ -89,8 +90,8 @@ class GenerateScreen(QWidget):
         
         radio_layout = QHBoxLayout()
         
-        radio_a = QRadioButton("Total")
-        radio_b = QRadioButton("Per topic")
+        radio_a = QRadioButton(_("Total"))
+        radio_b = QRadioButton(_("Per topic"))
         radio_a.setChecked(True)
         radio_group = QButtonGroup(self)
         radio_group.addButton(radio_a, 0)
@@ -108,13 +109,13 @@ class GenerateScreen(QWidget):
         
         buttons = QVBoxLayout() # This layout is located inside the first column and contains the buttons to select files
         buttons.addStretch()
-        open_header_files = QPushButton("Open header file")
+        open_header_files = QPushButton(_("Open header file"))
         open_header_files.clicked.connect(self.open_header_file_button_action)
         buttons.addWidget(open_header_files)
-        open_tests_files = QPushButton("Open test files")
+        open_tests_files = QPushButton(_("Open test files"))
         open_tests_files.clicked.connect(self.open_test_files_button_action)
         buttons.addWidget(open_tests_files)
-        choose_save_location_button = QPushButton("Choose output file location")
+        choose_save_location_button = QPushButton(_("Choose output file location"))
         choose_save_location_button.clicked.connect(choose_save_location)
         buttons.addWidget(choose_save_location_button)
         first_column.addLayout(buttons, 3)
@@ -183,7 +184,7 @@ class GenerateScreen(QWidget):
         total = sum(non_negative(self.topics_question_amounts))
         if total > self.question_number_spin.value():
             amount = total - self.question_number_spin.value()
-            QMessageBox.warning(self, "Warning", f"Entered number of questions across all topics is greater than the entered total question amount! (by {amount})")
+            QMessageBox.warning(self, _("Warning"), _("Entered number of questions across all topics is greater than the entered total question amount! (by") + str(amount) + ")")
             self.topics_question_amounts[r] = -1
             self.topics_table.blockSignals(True)
             item.setText("-1")
@@ -196,7 +197,7 @@ class SettingsScreen(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         
-        label = QLabel("Settings")
+        label = QLabel(_("Settings"))
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label)
 
@@ -211,8 +212,8 @@ class MainWindow(QMainWindow):
         self.settings = SettingsScreen()
         self.generate_screen = GenerateScreen()
         
-        self.tabs.addTab(self.generate_screen, "Generate tests")
-        self.tabs.addTab(self.settings, "Settings")
+        self.tabs.addTab(self.generate_screen, _("Generate tests"))
+        self.tabs.addTab(self.settings, _("Settings"))
         self.setCentralWidget(self.tabs)
         
         self.create_menus()
@@ -225,6 +226,7 @@ class MainWindow(QMainWindow):
 
 
 def run():
+    setup()
     app = QApplication(sys.argv)
     window = MainWindow()
     window.show()
