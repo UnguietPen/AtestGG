@@ -13,30 +13,6 @@ from file_tools import question_counter_old
 from i18n import setup, _
 
 
-def open_file():
-    path, i = QFileDialog.getOpenFileName(None, _("Choose a file"), str(Path.home()),
-                                          "Word file (*.docx);;Pdf files (*.pdf);;All files (*)")
-    if path:
-        return path
-    else:
-        return None
-
-def open_files():
-    paths, i = QFileDialog.getOpenFileNames(None, _("Choose files"), str(Path.home()),
-                                            "Word files (*.docx);;Pdf files (*.pdf);;All files (*)")
-    if paths:
-        return paths
-    else:
-        return None
-
-def choose_save_location():
-    save_path, i = QFileDialog.getSaveFileName(None, _("Save as"), str(Path.home()),
-                                            "Word file (*.docx);;Pdf file (*.pdf)")
-    if save_path:
-        return save_path
-    else:
-        return None
-
 def non_negative(l):
     return [x for x in l if x >= 0]
 
@@ -105,28 +81,20 @@ class GenerateScreen(QWidget):
         
         tables.addLayout(topics_table_layout)
         tables.addLayout(levels_tables_layout)
-        first_column.addLayout(tables, 1)
-        
-        buttons = QVBoxLayout() # This layout is located inside the first column and contains the buttons to select files
-        buttons.addStretch()
-        open_header_files = QPushButton(_("Open header file"))
-        open_header_files.clicked.connect(self.open_header_file_button_action)
-        buttons.addWidget(open_header_files)
-        open_tests_files = QPushButton(_("Open test files"))
-        open_tests_files.clicked.connect(self.open_test_files_button_action)
-        buttons.addWidget(open_tests_files)
-        choose_save_location_button = QPushButton(_("Choose output file location"))
-        choose_save_location_button.clicked.connect(choose_save_location)
-        buttons.addWidget(choose_save_location_button)
-        first_column.addLayout(buttons, 3)
+        first_column.addLayout(tables)
     
-    def open_header_file_button_action(self):
-        open_file()
-    
-    def open_test_files_button_action(self):
-        files = open_files()
-        if files is None:
+    def open_header_file_action(self):
+        file, i = QFileDialog.getOpenFileName(None, _("Open a file"), str(Path.home()),
+                                              "Word file (*.docx);;Pdf files (*.pdf);;All files (*)")
+        if not file:
             return
+    
+    def open_test_files_action(self):
+        files, i = QFileDialog.getOpenFileNames(None, _("Open files"), str(Path.home()),
+                                                "Word files (*.docx);;Pdf files (*.pdf);;All files (*)")
+        if not files:
+            return
+        
         topics, levels = question_counter_old(files)
         
         # Filling the self.topics_table
@@ -168,6 +136,12 @@ class GenerateScreen(QWidget):
                 item = QTableWidgetItem("-1")
                 item.setToolTip(str(topics[t][self.levels_table_per_topic.horizontalHeaderItem(c).text()]))
                 self.levels_table_per_topic.setItem(r, c, item)
+    
+    def choose_tests_save_folder_action(self):
+        folder, i = QFileDialog.getSaveFileName(None, _("Save as"), str(Path.home()),
+                                                   "Word file (*.docx);;Pdf file (*.pdf)")
+        if not folder:
+            return
 
 
     def topic_table_cell_edited(self, r, c):
@@ -217,12 +191,32 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.tabs)
         
         self.create_menus()
+        self.tabs.currentChanged.connect(self.update_menus)
 
     def create_menus(self):
-        file_menu = self.menuBar().addMenu("&File")
+        bar = self.menuBar()
+        file_menu = bar.addMenu("&File")
         
-        select_folder_action = QAction("&Select folder", self)
-        file_menu.addAction(select_folder_action)
+        open_header_file = QAction("Open header file...", self)
+        open_header_file.triggered.connect(self.generate_screen.open_header_file_action)
+        file_menu.addAction(open_header_file)
+        
+        open_test_files = QAction("Open test files...", self)
+        open_test_files.triggered.connect(self.generate_screen.open_test_files_action)
+        file_menu.addAction(open_test_files)
+        
+        choose_tests_save_folder = QAction("Choose tests save folder...")
+        choose_tests_save_folder.triggered.connect(self.generate_screen.choose_tests_save_folder_action)
+        file_menu.addAction(choose_tests_save_folder)
+        
+        quit_action = QAction(_("&Quit"), self)
+        quit_action.triggered.connect(self.close)
+        file_menu.addAction(quit_action)
+        
+        self.screens_file_actions = {self.generate_screen: [open_header_file, open_test_files, choose_tests_save_folder]}
+    
+    def update_menus(self, index):
+        pass
 
 
 def run():
