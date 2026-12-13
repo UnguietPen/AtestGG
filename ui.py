@@ -25,9 +25,7 @@ class GenerateScreen(QWidget):
         self.levels_total_questions_amounts = []
         self.levels_per_topic_question_amounts = []
         
-        main = QHBoxLayout(self)    # The main layout that arranges the columns horizontally
-        first_column = QVBoxLayout()
-        main.addLayout(first_column)
+        main_layout = QVBoxLayout(self)
         
         question_number = QHBoxLayout()
         question_number_label = QLabel(_("Total number of questions:"))
@@ -36,7 +34,7 @@ class GenerateScreen(QWidget):
         self.question_number_spin.setValue(10)
         question_number.addWidget(question_number_label, 7)
         question_number.addWidget(self.question_number_spin, 3)
-        first_column.addLayout(question_number)
+        main_layout.addLayout(question_number)
         
         tables = QHBoxLayout()
         
@@ -81,7 +79,11 @@ class GenerateScreen(QWidget):
         
         tables.addLayout(topics_table_layout)
         tables.addLayout(levels_tables_layout)
-        first_column.addLayout(tables)
+        main_layout.addLayout(tables)
+        
+        generate_tests_button = QPushButton(_("Generate tests"))
+        generate_tests_button.clicked.connect(self.generate_tests_button_action)
+        main_layout.addWidget(generate_tests_button)
     
     def open_header_file_action(self):
         file, i = QFileDialog.getOpenFileName(None, _("Open a file"), str(Path.home()),
@@ -143,7 +145,6 @@ class GenerateScreen(QWidget):
         if not folder:
             return
 
-
     def topic_table_cell_edited(self, r, c):
         if c != 2:
             return
@@ -164,6 +165,9 @@ class GenerateScreen(QWidget):
             item.setText("-1")
             self.topics_table.blockSignals(False)
             return
+    
+    def generate_tests_button_action(self):
+        pass
 
 
 class SettingsScreen(QWidget):
@@ -195,17 +199,17 @@ class MainWindow(QMainWindow):
 
     def create_menus(self):
         bar = self.menuBar()
-        file_menu = bar.addMenu("&File")
+        file_menu = bar.addMenu(_("&File"))
         
-        open_header_file = QAction("Open header file...", self)
+        open_header_file = QAction(_("Open header file..."), self)
         open_header_file.triggered.connect(self.generate_screen.open_header_file_action)
         file_menu.addAction(open_header_file)
         
-        open_test_files = QAction("Open test files...", self)
+        open_test_files = QAction(_("Open test files..."), self)
         open_test_files.triggered.connect(self.generate_screen.open_test_files_action)
         file_menu.addAction(open_test_files)
         
-        choose_tests_save_folder = QAction("Choose tests save folder...")
+        choose_tests_save_folder = QAction(_("Choose tests save folder..."))
         choose_tests_save_folder.triggered.connect(self.generate_screen.choose_tests_save_folder_action)
         file_menu.addAction(choose_tests_save_folder)
         
