@@ -40,24 +40,6 @@ def non_negative(l):
     return [x for x in l if x >= 0]
 
 
-"""class HomeScreen(QWidget):
-    def __init__(self, go_to_settings, go_to_generate_screen):
-        super().__init__()
-        layout = QVBoxLayout(self)
-        
-        label = QLabel("Welcome to AtestGG!")
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(label)
-        
-        generate_screen_button = QPushButton("Generate tests")
-        generate_screen_button.clicked.connect(go_to_generate_screen)
-        layout.addWidget(generate_screen_button)
-        
-        settings_button = QPushButton("Settings")
-        settings_button.clicked.connect(go_to_settings)
-        layout.addWidget(settings_button)"""
-
-
 class GenerateScreen(QWidget):
     def __init__(self):
         super().__init__()
