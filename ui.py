@@ -3,7 +3,7 @@ from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton,
     QStackedWidget, QVBoxLayout, QWidget, QFileDialog,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QSpinBox,
-    QCheckBox, QMessageBox
+    QCheckBox, QRadioButton, QMessageBox, QButtonGroup
 )
 from PySide6.QtGui import QAction
 from PySide6.QtCore import Qt
@@ -35,6 +35,9 @@ def choose_save_location():
     else:
         return None
 
+def non_negative(l):
+    return [x for x in l if x >= 0]
+
 
 class HomeScreen(QWidget):
     def __init__(self, go_to_settings, go_to_generate_screen):
@@ -58,7 +61,9 @@ class GenerateScreen(QWidget):
     def __init__(self):
         super().__init__()
         
-        self.topics_question_numbers = []
+        self.topics_question_amounts = []
+        self.levels_total_questions_amounts = []
+        self.levels_per_topic_question_amounts = []
         
         main = QHBoxLayout(self)    # The main layout that arranges the columns horizontally
         first_column = QVBoxLayout()
@@ -83,15 +88,39 @@ class GenerateScreen(QWidget):
         topics_table_layout.addWidget(self.topics_table)
         self.topics_table.cellChanged.connect(self.topic_table_cell_edited)
         
-        levels_table_layout = QVBoxLayout()
-        levels_label = QLabel("Number of questions on each topic's level (leave -1 for a random amount for each test):", wordWrap=True)
-        levels_table_layout.addWidget(levels_label)
-        self.levels_table = QTableWidget(0, 5)
-        self.levels_table.setHorizontalHeaderLabels(["topic", "1", "2", "3", "4"])
-        levels_table_layout.addWidget(self.levels_table)
+        levels_tables_layout = QVBoxLayout()
+        self.levels_label = QLabel("Number of questions of each level (leave -1 for a random amount for each test):", wordWrap=True)
+        levels_tables_layout.addWidget(self.levels_label)
+        
+        levels_tables_stack = QStackedWidget()
+        
+        self.levels_table_total = QTableWidget(0, 3)
+        self.levels_table_total.setHorizontalHeaderLabels(["1", "2", "3"])
+        
+        self.levels_table_per_topic = QTableWidget(0, 4)
+        self.levels_table_per_topic.setHorizontalHeaderLabels(["Topic", "1", "2", "3"])
+        
+        levels_tables_stack.addWidget(self.levels_table_total)
+        levels_tables_stack.addWidget(self.levels_table_per_topic)
+        levels_tables_layout.addWidget(levels_tables_stack)
+        
+        radio_layout = QHBoxLayout()
+        
+        radio_a = QRadioButton("Total")
+        radio_b = QRadioButton("Per topic")
+        radio_a.setChecked(True)
+        radio_group = QButtonGroup(self)
+        radio_group.addButton(radio_a, 0)
+        radio_group.addButton(radio_b, 1)
+        radio_group.idClicked.connect(levels_tables_stack.setCurrentIndex)
+        
+        radio_layout.addWidget(radio_a)
+        radio_layout.addWidget(radio_b)
+        radio_layout.addStretch()
+        levels_tables_layout.addLayout(radio_layout)
         
         tables.addLayout(topics_table_layout)
-        tables.addLayout(levels_table_layout)
+        tables.addLayout(levels_tables_layout)
         first_column.addLayout(tables, 1)
         
         buttons = QVBoxLayout() # This layout is located inside the first column and contains the buttons to select files
@@ -114,14 +143,14 @@ class GenerateScreen(QWidget):
         files = open_files()
         if files is None:
             return
-        self.topics_table.blockSignals(True)
+        topics, levels = question_counter_old(files)
         
         # Filling the self.topics_table
-        topics = question_counter_old(files)
+        self.topics_table.blockSignals(True)
         self.topics_table.setRowCount(len(topics))
         for r, t in enumerate(topics):
             values = (str(topics[t]["total"]), t, "-1")
-            self.topics_question_numbers.append(-1)
+            self.topics_question_amounts.append(-1)
             for c, v in enumerate(values):
                 item = QTableWidgetItem(v)
                 if c != 2:
@@ -129,7 +158,34 @@ class GenerateScreen(QWidget):
                 self.topics_table.setItem(r, c, item)
         self.topics_table.blockSignals(False)
         
-    
+        # Filling the self.levels_table_total
+        self.levels_table_total.blockSignals(True)
+        self.levels_table_total.setRowCount(1)
+        self.levels_table_total.setColumnCount(len(levels))
+        for c, l in enumerate(levels):
+            label = QTableWidgetItem(l)
+            self.levels_table_total.setHorizontalHeaderItem(c, label)
+            item = QTableWidgetItem("-1")
+            item.setToolTip(str(levels[l]))
+            self.levels_table_total.setItem(0, c, item)
+        self.levels_table_total.blockSignals(False)
+        
+        # Filling the self.levels_table_per_topic
+        self.levels_table_per_topic.blockSignals(True)
+        self.levels_table_per_topic.setRowCount(len(topics))
+        self.levels_table_per_topic.setColumnCount(len(levels) + 1)
+        for c, l in enumerate(levels):
+            label = QTableWidgetItem(l)
+            self.levels_table_per_topic.setHorizontalHeaderItem(c + 1, label)
+        for r, t in enumerate(topics):
+            item = QTableWidgetItem(t)
+            self.levels_table_per_topic.setItem(r, 0, item)
+            for c in range(1, len(levels) + 1):
+                item = QTableWidgetItem("-1")
+                item.setToolTip(str(topics[t][self.levels_table_per_topic.horizontalHeaderItem(c).text()]))
+                self.levels_table_per_topic.setItem(r, c, item)
+
+
     def topic_table_cell_edited(self, r, c):
         if c != 2:
             return
@@ -140,12 +196,12 @@ class GenerateScreen(QWidget):
             item.setText("-1")
             self.topics_table.blockSignals(False)
             return
-        self.topics_question_numbers[r] = int(text)
-        total = sum(self.topics_question_numbers)
+        self.topics_question_amounts[r] = int(text)
+        total = sum(non_negative(self.topics_question_amounts))
         if total > self.question_number_spin.value():
             amount = total - self.question_number_spin.value()
             QMessageBox.warning(self, "Warning", f"Entered number of questions across all topics is greater than the entered total question amount! (by {amount})")
-            self.topics_question_numbers[r] = -1
+            self.topics_question_amounts[r] = -1
             self.topics_table.blockSignals(True)
             item.setText("-1")
             self.topics_table.blockSignals(False)

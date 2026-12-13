@@ -1,5 +1,6 @@
 def question_counter_old(files):
     topics = {}
+    levels_total = {}
     for f in files:
         start = f.rfind("/")
         file_name = f[start+1::]
@@ -13,4 +14,8 @@ def question_counter_old(files):
             topics[topic][level] = 1
         else:
             topics[topic][level] += 1
-    return topics
+        if level not in levels_total:
+            levels_total[level] = 1
+        else:
+            levels_total[level] += 1
+    return topics, levels_total
