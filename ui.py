@@ -170,6 +170,15 @@ class GenerateScreen(QWidget):
         pass
 
 
+class GradeScreen(QWidget):
+    def __init__(self):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        placeholder = QLabel("Grade tests")
+        placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(placeholder)
+
+
 class SettingsScreen(QWidget):
     def __init__(self):
         super().__init__()
@@ -187,10 +196,12 @@ class MainWindow(QMainWindow):
         self.resize(1000, 750)
         
         self.tabs = QTabWidget()
-        self.settings = SettingsScreen()
         self.generate_screen = GenerateScreen()
+        self.grade_screen = GradeScreen()
+        self.settings = SettingsScreen()
         
         self.tabs.addTab(self.generate_screen, _("Generate tests"))
+        self.tabs.addTab(self.grade_screen, _("Grade tests"))
         self.tabs.addTab(self.settings, _("Settings"))
         self.setCentralWidget(self.tabs)
         
