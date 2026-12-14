@@ -38,13 +38,13 @@ class GenerateScreen(QWidget):
         
         tables = QHBoxLayout()
         
-        topics_table_layout = QVBoxLayout()
-        topics_label = QLabel(_("Number of questions on each topic (leave -1 for a random amount for each test):"), wordWrap=True)
-        topics_table_layout.addWidget(topics_label)
-        self.topics_table = QTableWidget(0, 3)
-        self.topics_table.setHorizontalHeaderLabels([_("Files"), _("Topic"), _("Amount")]) # To-do: finish the table
-        topics_table_layout.addWidget(self.topics_table)
-        self.topics_table.cellChanged.connect(self.topic_table_cell_edited)
+        uploaded_files_layout = QVBoxLayout()
+        uploaded_files_label = QLabel(_("Uploaded files:"), wordWrap=True)
+        uploaded_files_layout.addWidget(uploaded_files_label)
+        self.uploaded_files_table = QTableWidget(0, 2)
+        self.uploaded_files_table.setHorizontalHeaderLabels([_("Topic"), _("Total"),]) # To-do: finish the table
+        uploaded_files_layout.addWidget(self.uploaded_files_table)
+        self.uploaded_files_table.cellChanged.connect(self.topic_table_cell_edited)
         
         levels_tables_layout = QVBoxLayout()
         self.levels_label = QLabel(_("Number of questions of each level (leave -1 for a random amount for each test):"), wordWrap=True)
@@ -77,7 +77,7 @@ class GenerateScreen(QWidget):
         radio_layout.addStretch()
         levels_tables_layout.addLayout(radio_layout)
         
-        tables.addLayout(topics_table_layout)
+        tables.addLayout(uploaded_files_layout)
         tables.addLayout(levels_tables_layout)
         main_layout.addLayout(tables)
         
@@ -99,18 +99,24 @@ class GenerateScreen(QWidget):
         
         topics, levels = question_counter_old(files)
         
-        # Filling the self.topics_table
-        self.topics_table.blockSignals(True)
-        self.topics_table.setRowCount(len(topics))
+        # Filling the self.uploaded_files_table
+        self.uploaded_files_table.blockSignals(True)
+        self.uploaded_files_table.setRowCount(len(topics))
+        self.uploaded_files_table.setColumnCount(2+len(levels))
+        for c, l in enumerate(levels):
+            self.uploaded_files_table.setHorizontalHeaderItem(c+2, QTableWidgetItem(l))
         for r, t in enumerate(topics):
-            values = (str(topics[t]["total"]), t, "-1")
-            self.topics_question_amounts.append(-1)
-            for c, v in enumerate(values):
+            for c, v in enumerate((t, str(topics[t]["total"]))):
                 item = QTableWidgetItem(v)
-                if c != 2:
-                    item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.topics_table.setItem(r, c, item)
-        self.topics_table.blockSignals(False)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.uploaded_files_table.setItem(r, c, item)
+            for c, l in enumerate(topics[t]):
+                if l == "total":
+                    continue
+                item = QTableWidgetItem(str(topics[t][self.uploaded_files_table.horizontalHeaderItem(c + 1).text()]))
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.uploaded_files_table.setItem(r, c + 1, item)
+        self.uploaded_files_table.blockSignals(False)
         
         # Filling the self.levels_table_total
         self.levels_table_total.blockSignals(True)
@@ -148,12 +154,12 @@ class GenerateScreen(QWidget):
     def topic_table_cell_edited(self, r, c):
         if c != 2:
             return
-        item = self.topics_table.item(r, c)
+        item = self.uploaded_files_table.item(r, c)
         text = item.text().strip()
         if not text.isdigit() or int(text) < -1:
-            self.topics_table.blockSignals(True)
+            self.uploaded_files_table.blockSignals(True)
             item.setText("-1")
-            self.topics_table.blockSignals(False)
+            self.uploaded_files_table.blockSignals(False)
             return
         self.topics_question_amounts[r] = int(text)
         total = sum(non_negative(self.topics_question_amounts))
@@ -161,9 +167,9 @@ class GenerateScreen(QWidget):
             amount = total - self.question_number_spin.value()
             QMessageBox.warning(self, _("Warning"), _("Entered number of questions across all topics is greater than the entered total question amount! (by") + str(amount) + ")")
             self.topics_question_amounts[r] = -1
-            self.topics_table.blockSignals(True)
+            self.uploaded_files_table.blockSignals(True)
             item.setText("-1")
-            self.topics_table.blockSignals(False)
+            self.uploaded_files_table.blockSignals(False)
             return
     
     def generate_tests_button_action(self):
@@ -205,6 +211,7 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.settings, _("Settings"))
         self.setCentralWidget(self.tabs)
         
+        self.screens_file_actions = {}
         self.create_menus()
         self.tabs.currentChanged.connect(self.update_menus)
 
