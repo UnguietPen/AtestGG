@@ -113,7 +113,10 @@ class GenerateScreen(QWidget):
             for c, l in enumerate(topics[t]):
                 if l == "total":
                     continue
-                item = QTableWidgetItem(str(topics[t][self.uploaded_files_table.horizontalHeaderItem(c + 1).text()]))
+                value = self.uploaded_files_table.horizontalHeaderItem(c + 1).text()
+                if value not in topics[t]:
+                    value = 0
+                item = QTableWidgetItem(str(topics[t][value]))
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.uploaded_files_table.setItem(r, c + 1, item)
         self.uploaded_files_table.blockSignals(False)
