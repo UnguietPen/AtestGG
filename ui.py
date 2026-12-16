@@ -1,10 +1,9 @@
 import sys
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton,
-    QStackedWidget, QVBoxLayout, QWidget, QFileDialog,
+    QVBoxLayout, QWidget, QFileDialog,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QSpinBox,
-    QCheckBox, QRadioButton, QMessageBox, QButtonGroup,
-    QTabWidget
+    QTabWidget, QStyledItemDelegate
 )
 from PySide6.QtGui import QAction
 from PySide6.QtCore import Qt
@@ -17,9 +16,54 @@ def non_negative(l):
     return [x for x in l if x >= 0]
 
 
+class IntDelegate(QStyledItemDelegate):
+    def __init__(self, screen, parent = None):
+        super().__init__(parent)
+        self.screen = screen
+    
+    def createEditor(self, parent, option, index):
+        spin = QSpinBox(parent)
+        topics = self.screen.topics
+        topic_names = list(topics)
+        levels = self.screen.levels
+        level_names = list(levels)
+        row, col = index.row(), index.column()
+        
+        if row == 0 and col == 0:
+            minimum = 1
+            maximum = sum(topics[t]["total"] for t in topics)
+        elif row == 0:
+            minimum = -1
+            level = level_names[col - 1]
+            maximum = sum(topics[t].get(level, 0) for t in topics)
+        elif col == 0:
+            minimum = -1
+            maximum = topics[topic_names[row - 1]]["total"]
+        else:
+            minimum = -1
+            maximum = topics[topic_names[row - 1]].get(level_names[col - 1], 0)
+        
+        spin.setRange(minimum, maximum)
+        spin.setFrame(False)
+        return spin
+    
+    def setEditorData(self, editor, index):
+        try:
+            editor.setValue(int(index.data()))
+        except (TypeError, ValueError):
+            editor.setValue(0)
+    
+    def setModelData(self, editor, model, index):
+        editor.interpretText()
+        model.setData(index, str(editor.value()))
+
+
 class GenerateScreen(QWidget):
     def __init__(self):
         super().__init__()
+        
+        self.topics = {}
+        self.levels = {}
         
         self.topics_question_amounts = []
         self.levels_total_questions_amounts = []
@@ -38,47 +82,24 @@ class GenerateScreen(QWidget):
         
         tables = QHBoxLayout()
         
-        uploaded_files_layout = QVBoxLayout()
+        opened_files_layout = QVBoxLayout()
         uploaded_files_label = QLabel(_("Uploaded files:"), wordWrap=True)
-        uploaded_files_layout.addWidget(uploaded_files_label)
-        self.uploaded_files_table = QTableWidget(0, 2)
-        self.uploaded_files_table.setHorizontalHeaderLabels([_("Topic"), _("Total"),]) # To-do: finish the table
-        uploaded_files_layout.addWidget(self.uploaded_files_table)
-        self.uploaded_files_table.cellChanged.connect(self.topic_table_cell_edited)
+        opened_files_layout.addWidget(uploaded_files_label)
+        self.opened_files_table = QTableWidget(0, 2)
+        self.opened_files_table.setHorizontalHeaderLabels([_("Topic"), _("Total"), ]) # To-do: finish the table
+        opened_files_layout.addWidget(self.opened_files_table)
         
-        levels_tables_layout = QVBoxLayout()
-        self.levels_label = QLabel(_("Number of questions of each level (leave -1 for a random amount for each test):"), wordWrap=True)
-        levels_tables_layout.addWidget(self.levels_label)
+        questions_layout = QVBoxLayout()
+        self.questions_table_label = QLabel(_("Number of questions of each level (leave -1 for a random amount for each test):"), wordWrap=True)
+        questions_layout.addWidget(self.questions_table_label)
         
-        levels_tables_stack = QStackedWidget()
+        self.questions_table = QTableWidget(1, 1)
+        self.questions_table.setHorizontalHeaderLabels(["All levels"])
+        self.questions_table.setVerticalHeaderLabels(["All topics"])
+        questions_layout.addWidget(self.questions_table)
         
-        self.levels_table_total = QTableWidget(0, 3)
-        self.levels_table_total.setHorizontalHeaderLabels(["1", "2", "3"])
-        
-        self.levels_table_per_topic = QTableWidget(0, 4)
-        self.levels_table_per_topic.setHorizontalHeaderLabels([_("Topic"), "1", "2", "3"])
-        
-        levels_tables_stack.addWidget(self.levels_table_total)
-        levels_tables_stack.addWidget(self.levels_table_per_topic)
-        levels_tables_layout.addWidget(levels_tables_stack)
-        
-        radio_layout = QHBoxLayout()
-        
-        radio_a = QRadioButton(_("Total"))
-        radio_b = QRadioButton(_("Per topic"))
-        radio_a.setChecked(True)
-        radio_group = QButtonGroup(self)
-        radio_group.addButton(radio_a, 0)
-        radio_group.addButton(radio_b, 1)
-        radio_group.idClicked.connect(levels_tables_stack.setCurrentIndex)
-        
-        radio_layout.addWidget(radio_a)
-        radio_layout.addWidget(radio_b)
-        radio_layout.addStretch()
-        levels_tables_layout.addLayout(radio_layout)
-        
-        tables.addLayout(uploaded_files_layout)
-        tables.addLayout(levels_tables_layout)
+        tables.addLayout(opened_files_layout)
+        tables.addLayout(questions_layout)
         main_layout.addLayout(tables)
         
         generate_tests_button = QPushButton(_("Generate tests"))
@@ -97,82 +118,60 @@ class GenerateScreen(QWidget):
         if not files:
             return
         
-        topics, levels = question_counter_old(files)
+        self.topics, self.levels = question_counter_old(files)
         
-        # Filling the self.uploaded_files_table
-        self.uploaded_files_table.blockSignals(True)
-        self.uploaded_files_table.setRowCount(len(topics))
-        self.uploaded_files_table.setColumnCount(2+len(levels))
-        for c, l in enumerate(levels):
-            self.uploaded_files_table.setHorizontalHeaderItem(c+2, QTableWidgetItem(l))
-        for r, t in enumerate(topics):
-            for c, v in enumerate((t, str(topics[t]["total"]))):
+        # Filling the headers in both tables
+        self.opened_files_table.setColumnCount(2 + len(self.levels))
+        self.questions_table.setColumnCount(1 + len(self.levels))
+        for c, l in enumerate(self.levels):
+            self.opened_files_table.setHorizontalHeaderItem(c + 2, QTableWidgetItem(str(l)))
+            self.questions_table.setHorizontalHeaderItem(c+1, QTableWidgetItem(str(l)))
+        
+        # Filling the self.opened_files_table
+        self.opened_files_table.blockSignals(True)
+        self.opened_files_table.setRowCount(len(self.topics))
+        for r, t in enumerate(self.topics):
+            for c, v in enumerate((t, str(self.topics[t]["total"]))):
                 item = QTableWidgetItem(v)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.uploaded_files_table.setItem(r, c, item)
-            for c, l in enumerate(topics[t]):
-                if l == "total":
-                    continue
-                value = self.uploaded_files_table.horizontalHeaderItem(c + 1).text()
-                if value not in topics[t]:
+                self.opened_files_table.setItem(r, c, item)
+            for c, l in enumerate(self.levels):
+                if l not in self.topics[t]:
                     value = 0
-                item = QTableWidgetItem(str(topics[t][value]))
+                else:
+                    value = self.topics[t][l]
+                item = QTableWidgetItem(str(value))
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.uploaded_files_table.setItem(r, c + 1, item)
-        self.uploaded_files_table.blockSignals(False)
+                self.opened_files_table.setItem(r, c + 2, item)
+        self.opened_files_table.blockSignals(False)
         
-        # Filling the self.levels_table_total
-        self.levels_table_total.blockSignals(True)
-        self.levels_table_total.setRowCount(1)
-        self.levels_table_total.setColumnCount(len(levels))
-        for c, l in enumerate(levels):
-            label = QTableWidgetItem(l)
-            self.levels_table_total.setHorizontalHeaderItem(c, label)
-            item = QTableWidgetItem("-1")
-            item.setToolTip(str(levels[l]))
-            self.levels_table_total.setItem(0, c, item)
-        self.levels_table_total.blockSignals(False)
-        
-        # Filling the self.levels_table_per_topic
-        self.levels_table_per_topic.blockSignals(True)
-        self.levels_table_per_topic.setRowCount(len(topics))
-        self.levels_table_per_topic.setColumnCount(len(levels) + 1)
-        for c, l in enumerate(levels):
-            label = QTableWidgetItem(l)
-            self.levels_table_per_topic.setHorizontalHeaderItem(c + 1, label)
-        for r, t in enumerate(topics):
-            item = QTableWidgetItem(t)
-            self.levels_table_per_topic.setItem(r, 0, item)
-            for c in range(1, len(levels) + 1):
-                item = QTableWidgetItem("-1")
-                item.setToolTip(str(topics[t][self.levels_table_per_topic.horizontalHeaderItem(c).text()]))
-                self.levels_table_per_topic.setItem(r, c, item)
+        # Filling the self.questions_table
+        self.questions_table.blockSignals(True)
+        self.questions_table.setRowCount(len(self.topics) + 1)
+        for r, t in enumerate(self.topics):
+            vheader = QTableWidgetItem(t)
+            self.questions_table.setVerticalHeaderItem(r + 1, vheader)
+            item = QTableWidgetItem()
+            item.setToolTip(str(self.topics[t]["total"]))
+            self.questions_table.setItem(r + 1, 0, item)
+            for c, l in enumerate(self.levels):
+                if l in self.topics[t]:
+                    item = QTableWidgetItem()
+                    item.setToolTip(str(self.topics[t][l]))
+                    self.questions_table.setItem(r + 1, c + 1, item)
+                else:
+                    item = QTableWidgetItem("0")
+                    item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                    item.setToolTip("No files with both this topic and this level opened")
+                    self.questions_table.setItem(r + 1, c + 1, item)
+        self.questions_table.setItemDelegate(IntDelegate(self, self.questions_table))
+        self.questions_table.blockSignals(False)
+                
     
     def choose_tests_save_folder_action(self):
         folder, i = QFileDialog.getSaveFileName(None, _("Save as"), str(Path.home()),
                                                    "Word file (*.docx);;Pdf file (*.pdf)")
         if not folder:
-            return
-
-    def topic_table_cell_edited(self, r, c):
-        if c != 2:
-            return
-        item = self.uploaded_files_table.item(r, c)
-        text = item.text().strip()
-        if not text.isdigit() or int(text) < -1:
-            self.uploaded_files_table.blockSignals(True)
-            item.setText("-1")
-            self.uploaded_files_table.blockSignals(False)
-            return
-        self.topics_question_amounts[r] = int(text)
-        total = sum(non_negative(self.topics_question_amounts))
-        if total > self.question_number_spin.value():
-            amount = total - self.question_number_spin.value()
-            QMessageBox.warning(self, _("Warning"), _("Entered number of questions across all topics is greater than the entered total question amount! (by") + str(amount) + ")")
-            self.topics_question_amounts[r] = -1
-            self.uploaded_files_table.blockSignals(True)
-            item.setText("-1")
-            self.uploaded_files_table.blockSignals(False)
             return
     
     def generate_tests_button_action(self):
@@ -230,7 +229,7 @@ class MainWindow(QMainWindow):
         open_test_files.triggered.connect(self.generate_screen.open_test_files_action)
         file_menu.addAction(open_test_files)
         
-        choose_tests_save_folder = QAction(_("Choose tests save folder..."))
+        choose_tests_save_folder = QAction(_("Choose tests save folder..."), self)
         choose_tests_save_folder.triggered.connect(self.generate_screen.choose_tests_save_folder_action)
         file_menu.addAction(choose_tests_save_folder)
         
