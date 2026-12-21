@@ -3,9 +3,9 @@ from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton,
     QVBoxLayout, QWidget, QFileDialog,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QSpinBox,
-    QTabWidget, QStyledItemDelegate
+    QTabWidget, QStyledItemDelegate, QSizePolicy
 )
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QPixmap
 from PySide6.QtCore import Qt
 from pathlib import Path
 from file_tools import question_counter_old
@@ -14,6 +14,33 @@ from i18n import setup, _
 
 def non_negative(l):
     return [x for x in l if x >= 0]
+
+
+class ImageLabel(QLabel):
+    def __init__(self):
+        super().__init__()
+        self.pmap = None # Pixmap
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.setMinimumSize(100, 100)
+        
+    def load(self, path):
+        pixmap = QPixmap(str(path))
+        if pixmap.isNull():
+            return False
+        self.pmap = pixmap
+        self._update()
+        return True
+    
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._update()
+    
+    def _update(self): # The underscore is there because QLabel already has self.update
+        if self.pmap:
+            self.setPixmap(self.pmap.scaled(self.size(),
+                                            Qt.AspectRatioMode.KeepAspectRatio,
+                                            Qt.TransformationMode.SmoothTransformation))
 
 
 class IntDelegate(QStyledItemDelegate):
@@ -129,12 +156,20 @@ class GenerateScreen(QWidget):
         
         # Filling the self.opened_files_table
         self.opened_files_table.blockSignals(True)
-        self.opened_files_table.setRowCount(len(self.topics))
+        self.opened_files_table.setRowCount(1 + len(self.topics))
+        item = QTableWidgetItem(str(sum(self.topics[t]["total"] for t in self.topics)))
+        item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        self.opened_files_table.setItem(0, 0, QTableWidgetItem("All topics"))
+        self.opened_files_table.setItem(0, 1, item)
+        for c, l in enumerate(self.levels):
+            item = QTableWidgetItem(str(sum(self.topics[t].get(l, 0) for t in self.topics)))
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.opened_files_table.setItem(0, c + 2, item)
         for r, t in enumerate(self.topics):
             for c, v in enumerate((t, str(self.topics[t]["total"]))):
                 item = QTableWidgetItem(v)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.opened_files_table.setItem(r, c, item)
+                self.opened_files_table.setItem(r + 1, c, item)
             for c, l in enumerate(self.levels):
                 if l not in self.topics[t]:
                     value = 0
@@ -142,7 +177,7 @@ class GenerateScreen(QWidget):
                     value = self.topics[t][l]
                 item = QTableWidgetItem(str(value))
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.opened_files_table.setItem(r, c + 2, item)
+                self.opened_files_table.setItem(r + 1, c + 2, item)
         self.opened_files_table.blockSignals(False)
         
         # Filling the self.questions_table
@@ -181,10 +216,15 @@ class GenerateScreen(QWidget):
 class GradeScreen(QWidget):
     def __init__(self):
         super().__init__()
-        layout = QVBoxLayout(self)
-        placeholder = QLabel("Grade tests")
-        placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(placeholder)
+        layout = QHBoxLayout(self)
+        
+        self.answers_table = QTableWidget()
+        self.answers_table.setColumnCount(5)
+        layout.addWidget(self.answers_table)
+        
+        image_placeholder = QLabel("The scanned test's image will be there")
+        image_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(image_placeholder)
 
 
 class SettingsScreen(QWidget):
@@ -221,6 +261,8 @@ class MainWindow(QMainWindow):
         bar = self.menuBar()
         file_menu = bar.addMenu(_("&File"))
         
+        # GenerateScreen actions:
+        
         open_header_file = QAction(_("Open header file..."), self)
         open_header_file.triggered.connect(self.generate_screen.open_header_file_action)
         file_menu.addAction(open_header_file)
@@ -233,14 +275,33 @@ class MainWindow(QMainWindow):
         choose_tests_save_folder.triggered.connect(self.generate_screen.choose_tests_save_folder_action)
         file_menu.addAction(choose_tests_save_folder)
         
+        #GradeScreen actions
+        
+        open_scanned_tests = QAction(_("Open scanned tests"), self)
+        open_scanned_tests.setVisible(False)
+        
+        file_menu.addAction(open_scanned_tests)
+        
+        scan_tests = QAction(_("Scan tests"), self)
+        scan_tests.setVisible(False)
+        
+        file_menu.addAction(scan_tests)
+        
         quit_action = QAction(_("&Quit"), self)
         quit_action.triggered.connect(self.close)
         file_menu.addAction(quit_action)
         
-        self.screens_file_actions = {self.generate_screen: [open_header_file, open_test_files, choose_tests_save_folder]}
+        self.screens_file_actions = {self.generate_screen: [open_header_file, open_test_files, choose_tests_save_folder],
+                                     self.grade_screen: [open_scanned_tests, scan_tests]}
     
     def update_menus(self, index):
-        pass
+        for i, s in enumerate(self.screens_file_actions):
+            if self.tabs.currentWidget() == s:
+                for a in self.screens_file_actions[s]:
+                    a.setVisible(True)
+            else:
+                for a in self.screens_file_actions[s]:
+                    a.setVisible(False)
 
 
 def run():
