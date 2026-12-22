@@ -135,13 +135,13 @@ class GenerateScreen(QWidget):
     
     def open_header_file_action(self):
         file, i = QFileDialog.getOpenFileName(None, _("Open a file"), str(Path.home()),
-                                              "Word file (*.docx);;Pdf files (*.pdf);;All files (*)")
+                                              "Word file (*.docx);;All files (*)")
         if not file:
             return
     
     def open_test_files_action(self):
         files, i = QFileDialog.getOpenFileNames(None, _("Open files"), str(Path.home()),
-                                                "Word files (*.docx);;Pdf files (*.pdf);;All files (*)")
+                                                "Word files (*.docx);;All files (*)")
         if not files:
             return
         
