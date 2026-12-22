@@ -55,16 +55,15 @@ class IntDelegate(QStyledItemDelegate):
         levels = self.screen.levels
         level_names = list(levels)
         row, col = index.row(), index.column()
-        
         if row == 0 and col == 0:
-            minimum = 1
+            minimum = max(self.column_sum(0), self.row_sum(0), 1)
             maximum = sum(topics[t]["total"] for t in topics)
         elif row == 0:
-            minimum = -1
+            minimum = min(self.column_sum(col), -1)
             level = level_names[col - 1]
             maximum = sum(topics[t].get(level, 0) for t in topics)
         elif col == 0:
-            minimum = -1
+            minimum = min(self.row_sum(row), -1)
             maximum = topics[topic_names[row - 1]]["total"]
         else:
             minimum = -1
@@ -83,29 +82,38 @@ class IntDelegate(QStyledItemDelegate):
     def setModelData(self, editor, model, index):
         editor.interpretText()
         model.setData(index, str(editor.value()))
+    
+    def column_sum(self, col):
+        table = self.screen.questions_table
+        values = []
+        for r in range(1, table.rowCount()):
+            item = table.item(r, col)
+            if item is None:
+                continue
+            values.append(int(item.text()))
+        return sum(non_negative(values))
+    
+    def row_sum(self, row):
+        table = self.screen.questions_table
+        values = []
+        for c in range(1, table.columnCount()):
+            item = table.item(row, c)
+            if item is None:
+                continue
+            values.append(int(item.text()))
+        return sum(non_negative(values))
 
 
 class GenerateScreen(QWidget):
     def __init__(self):
         super().__init__()
         
+        self.total_questions_amount = 1
+        
         self.topics = {}
         self.levels = {}
         
-        self.topics_question_amounts = []
-        self.levels_total_questions_amounts = []
-        self.levels_per_topic_question_amounts = []
-        
         main_layout = QVBoxLayout(self)
-        
-        question_number = QHBoxLayout()
-        question_number_label = QLabel(_("Total number of questions:"))
-        self.question_number_spin = QSpinBox()
-        self.question_number_spin.setMinimum(1)
-        self.question_number_spin.setValue(10)
-        question_number.addWidget(question_number_label, 7)
-        question_number.addWidget(self.question_number_spin, 3)
-        main_layout.addLayout(question_number)
         
         tables = QHBoxLayout()
         
@@ -123,6 +131,8 @@ class GenerateScreen(QWidget):
         self.questions_table = QTableWidget(1, 1)
         self.questions_table.setHorizontalHeaderLabels(["All levels"])
         self.questions_table.setVerticalHeaderLabels(["All topics"])
+        self.questions_table.setItem(0, 0, QTableWidgetItem("1"))
+        self.questions_table.setItemDelegate(IntDelegate(self, self.questions_table))
         questions_layout.addWidget(self.questions_table)
         
         tables.addLayout(opened_files_layout)
@@ -152,7 +162,8 @@ class GenerateScreen(QWidget):
         self.questions_table.setColumnCount(1 + len(self.levels))
         for c, l in enumerate(self.levels):
             self.opened_files_table.setHorizontalHeaderItem(c + 2, QTableWidgetItem(str(l)))
-            self.questions_table.setHorizontalHeaderItem(c+1, QTableWidgetItem(str(l)))
+            self.questions_table.setHorizontalHeaderItem(c + 1, QTableWidgetItem(str(l)))
+            self.questions_table.setItem(0, c + 1, QTableWidgetItem("-1"))
         
         # Filling the self.opened_files_table
         self.opened_files_table.blockSignals(True)
@@ -186,12 +197,12 @@ class GenerateScreen(QWidget):
         for r, t in enumerate(self.topics):
             vheader = QTableWidgetItem(t)
             self.questions_table.setVerticalHeaderItem(r + 1, vheader)
-            item = QTableWidgetItem()
+            item = QTableWidgetItem("-1")
             item.setToolTip(str(self.topics[t]["total"]))
             self.questions_table.setItem(r + 1, 0, item)
             for c, l in enumerate(self.levels):
                 if l in self.topics[t]:
-                    item = QTableWidgetItem()
+                    item = QTableWidgetItem("-1")
                     item.setToolTip(str(self.topics[t][l]))
                     self.questions_table.setItem(r + 1, c + 1, item)
                 else:
@@ -199,7 +210,6 @@ class GenerateScreen(QWidget):
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     item.setToolTip("No files with both this topic and this level opened")
                     self.questions_table.setItem(r + 1, c + 1, item)
-        self.questions_table.setItemDelegate(IntDelegate(self, self.questions_table))
         self.questions_table.blockSignals(False)
                 
     
@@ -211,6 +221,11 @@ class GenerateScreen(QWidget):
     
     def generate_tests_button_action(self):
         pass
+    
+    def questions_table_cell_changed(self, row, column):
+        if row == 0 and column == 0:
+            return
+        
 
 
 class GradeScreen(QWidget):
