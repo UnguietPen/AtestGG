@@ -56,14 +56,16 @@ class IntDelegate(QStyledItemDelegate):
         level_names = list(levels)
         row, col = index.row(), index.column()
         if row == 0 and col == 0:
-            minimum = max(self.column_sum(0), self.row_sum(0), 1)
+            minimum = max(self.screen.total_sum(), self.screen.column_sum(0)[0], self.screen.row_sum(0)[0], 1)
             maximum = sum(topics[t]["total"] for t in topics)
         elif row == 0:
-            minimum = min(self.column_sum(col), -1)
+            total, random_present = self.screen.column_sum(col)
+            minimum = -1 if random_present else total
             level = level_names[col - 1]
             maximum = sum(topics[t].get(level, 0) for t in topics)
         elif col == 0:
-            minimum = min(self.row_sum(row), -1)
+            total, random_present = self.screen.row_sum(row)
+            minimum = -1 if random_present else total
             maximum = topics[topic_names[row - 1]]["total"]
         else:
             minimum = -1
@@ -82,26 +84,6 @@ class IntDelegate(QStyledItemDelegate):
     def setModelData(self, editor, model, index):
         editor.interpretText()
         model.setData(index, str(editor.value()))
-    
-    def column_sum(self, col):
-        table = self.screen.questions_table
-        values = []
-        for r in range(1, table.rowCount()):
-            item = table.item(r, col)
-            if item is None:
-                continue
-            values.append(int(item.text()))
-        return sum(non_negative(values))
-    
-    def row_sum(self, row):
-        table = self.screen.questions_table
-        values = []
-        for c in range(1, table.columnCount()):
-            item = table.item(row, c)
-            if item is None:
-                continue
-            values.append(int(item.text()))
-        return sum(non_negative(values))
 
 
 class GenerateScreen(QWidget):
@@ -132,6 +114,7 @@ class GenerateScreen(QWidget):
         self.questions_table.setHorizontalHeaderLabels(["All levels"])
         self.questions_table.setVerticalHeaderLabels(["All topics"])
         self.questions_table.setItem(0, 0, QTableWidgetItem("1"))
+        self.questions_table.cellChanged.connect(self.questions_table_cell_changed)
         self.questions_table.setItemDelegate(IntDelegate(self, self.questions_table))
         questions_layout.addWidget(self.questions_table)
         
@@ -157,6 +140,9 @@ class GenerateScreen(QWidget):
         
         self.topics, self.levels = question_counter_old(files)
         
+        self.opened_files_table.blockSignals(True)
+        self.questions_table.blockSignals(True)
+        
         # Filling the headers in both tables
         self.opened_files_table.setColumnCount(2 + len(self.levels))
         self.questions_table.setColumnCount(1 + len(self.levels))
@@ -166,11 +152,12 @@ class GenerateScreen(QWidget):
             self.questions_table.setItem(0, c + 1, QTableWidgetItem("-1"))
         
         # Filling the self.opened_files_table
-        self.opened_files_table.blockSignals(True)
         self.opened_files_table.setRowCount(1 + len(self.topics))
+        item = QTableWidgetItem("All topics")
+        item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        self.opened_files_table.setItem(0, 0, item)
         item = QTableWidgetItem(str(sum(self.topics[t]["total"] for t in self.topics)))
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-        self.opened_files_table.setItem(0, 0, QTableWidgetItem("All topics"))
         self.opened_files_table.setItem(0, 1, item)
         for c, l in enumerate(self.levels):
             item = QTableWidgetItem(str(sum(self.topics[t].get(l, 0) for t in self.topics)))
@@ -192,7 +179,7 @@ class GenerateScreen(QWidget):
         self.opened_files_table.blockSignals(False)
         
         # Filling the self.questions_table
-        self.questions_table.blockSignals(True)
+        self.questions_table.item(0, 0).setText("1")
         self.questions_table.setRowCount(len(self.topics) + 1)
         for r, t in enumerate(self.topics):
             vheader = QTableWidgetItem(t)
@@ -222,10 +209,80 @@ class GenerateScreen(QWidget):
     def generate_tests_button_action(self):
         pass
     
-    def questions_table_cell_changed(self, row, column):
-        if row == 0 and column == 0:
-            return
+    def column_sum(self, col):
+        table = self.questions_table
+        values = []
+        negative_present = False
+        for r in range(1, table.rowCount()):
+            item = table.item(r, col)
+            if item is None:
+                continue
+            v = int(item.text())
+            if v == -1:
+                negative_present = True
+            values.append(v)
+        return sum(non_negative(values)), negative_present
+    
+    def row_sum(self, row):
+        table = self.questions_table
+        values = []
+        negative_present = False
+        for c in range(1, table.columnCount()):
+            item = table.item(row, c)
+            if item is None:
+                continue
+            v = int(item.text())
+            if v == -1:
+                negative_present = True
+            values.append(v)
+        return sum(non_negative(values)), negative_present
+    
+    def total_sum(self):
+        total = 0
+        for i in range(1, self.questions_table.rowCount()):
+            s, _ = self.row_sum(i)
+            total += s
+        return total
         
+    
+    def questions_table_cell_changed(self, row, col):
+        table = self.questions_table
+        table.blockSignals(True)
+        try:
+            if row == 0 and col == 0:  # If the cell is the grand total
+                return
+            if row == 0:  # If the cell is one of the per level totals
+                v, p = self.row_sum(0)
+                level_total_item = table.item(0, 0)
+                if int(level_total_item.text()) == -1 and p:
+                    pass
+                elif v > int(level_total_item.text()):
+                    level_total_item.setText(str(v))
+                return
+            if col == 0:  # If the cell is one of the per topic totals
+                v, p = self.column_sum(0)
+                topic_total_item = table.item(0, 0)
+                if int(topic_total_item.text()) == -1 and p:
+                    pass
+                elif v > int(topic_total_item.text()):
+                    topic_total_item.setText(str(v))
+                return
+            row_val, rp = self.row_sum(row)
+            col_val, cp = self.column_sum(col)
+            topic_item = table.item(row, 0)
+            level_item = table.item(0, col)
+            if row_val > int(topic_item.text()):
+                if not rp:
+                    topic_item.setText(str(row_val))
+            if col_val > int(level_item.text()):
+                if not cp:
+                    level_item.setText(str(col_val))
+            total = max(self.total_sum(), self.column_sum(0)[0], self.row_sum(0)[0])
+            total_questions_cell = table.item(0, 0)
+            if total > int(total_questions_cell.text()):
+                total_questions_cell.setText(str(total))
+        finally:
+            table.blockSignals(False)
 
 
 class GradeScreen(QWidget):
