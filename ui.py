@@ -147,11 +147,11 @@ class GenerateScreen(QWidget):
         
         self.files = list(files)
         
-        # Resetting the values from previous generation attempts
-        self.header_file = None
-        self.save_folder = None
-        self.generate_tests_button.setEnabled(False)
-        self.generate_tests_button.setToolTip(_("Choose the save location!"))
+        if not self.save_folder:
+            self.generate_tests_button.setToolTip(_("Choose the save location!"))
+        else:
+            self.generate_tests_button.setToolTip("")
+            self.generate_tests_button.setEnabled(True)
         
         self.topics, self.levels = question_counter_old(files)
         
