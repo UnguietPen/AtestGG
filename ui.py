@@ -3,7 +3,8 @@ from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton,
     QVBoxLayout, QWidget, QFileDialog,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QSpinBox,
-    QTabWidget, QStyledItemDelegate, QSizePolicy
+    QTabWidget, QStyledItemDelegate, QSizePolicy,
+    QMessageBox
 )
 from PySide6.QtGui import QAction, QPixmap
 from PySide6.QtCore import Qt
@@ -90,7 +91,9 @@ class GenerateScreen(QWidget):
     def __init__(self):
         super().__init__()
         
-        self.total_questions_amount = 1
+        self.files = []
+        self.header_file = None
+        self.save_folder = None
         
         self.topics = {}
         self.levels = {}
@@ -122,21 +125,33 @@ class GenerateScreen(QWidget):
         tables.addLayout(questions_layout)
         main_layout.addLayout(tables)
         
-        generate_tests_button = QPushButton(_("Generate tests"))
-        generate_tests_button.clicked.connect(self.generate_tests_button_action)
-        main_layout.addWidget(generate_tests_button)
+        self.generate_tests_button = QPushButton(_("Generate tests"))
+        self.generate_tests_button.clicked.connect(self.generate_tests_button_action)
+        self.generate_tests_button.setEnabled(False)
+        self.generate_tests_button.setToolTip("Open question files to generate tests!")
+        main_layout.addWidget(self.generate_tests_button)
     
     def open_header_file_action(self):
         file, i = QFileDialog.getOpenFileName(None, _("Open a file"), str(Path.home()),
                                               "Word file (*.docx);;All files (*)")
         if not file:
             return
+        
+        self.header_file = file
     
     def open_test_files_action(self):
         files, i = QFileDialog.getOpenFileNames(None, _("Open files"), str(Path.home()),
                                                 "Word files (*.docx);;All files (*)")
         if not files:
             return
+        
+        self.files = list(files)
+        
+        # Resetting the values from previous generation attempts
+        self.header_file = None
+        self.save_folder = None
+        self.generate_tests_button.setEnabled(False)
+        self.generate_tests_button.setToolTip(_("Choose the save location!"))
         
         self.topics, self.levels = question_counter_old(files)
         
@@ -149,7 +164,7 @@ class GenerateScreen(QWidget):
         for c, l in enumerate(self.levels):
             self.opened_files_table.setHorizontalHeaderItem(c + 2, QTableWidgetItem(str(l)))
             self.questions_table.setHorizontalHeaderItem(c + 1, QTableWidgetItem(str(l)))
-            self.questions_table.setItem(0, c + 1, QTableWidgetItem("-1"))
+            self.questions_table.setItem(0, c + 1, QTableWidgetItem("0"))
         
         # Filling the self.opened_files_table
         self.opened_files_table.setRowCount(1 + len(self.topics))
@@ -195,19 +210,62 @@ class GenerateScreen(QWidget):
                 else:
                     item = QTableWidgetItem("0")
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                    item.setToolTip("No files with both this topic and this level opened")
+                    item.setToolTip(_("No files with both this topic and this level opened"))
                     self.questions_table.setItem(r + 1, c + 1, item)
         self.questions_table.blockSignals(False)
-                
+        
     
     def choose_tests_save_folder_action(self):
-        folder, i = QFileDialog.getSaveFileName(None, _("Save as"), str(Path.home()),
-                                                   "Word file (*.docx);;Pdf file (*.pdf)")
+        folder = QFileDialog.getExistingDirectory(None, _("Save as"), str(Path.home()))
         if not folder:
             return
+        
+        self.save_folder = folder
+        if self.files:
+            self.generate_tests_button.setEnabled(True)
+            self.generate_tests_button.setToolTip("")
     
     def generate_tests_button_action(self):
-        pass
+        try:
+            table = self.questions_table
+            table.setEnabled(False)
+            self.generate_tests_button.setEnabled(False)
+            for r in range(1, table.rowCount()):
+                total_item = table.item(r, 0)
+                total, random_present = self.row_sum(r)
+                if not random_present and int(total_item.text()) > total:
+                    topic = table.verticalHeaderItem(r).text()
+                    box = QMessageBox(self)
+                    box.setText(_("Mistake in the set amounts of questions!"))
+                    box.setDetailedText(_("Total per topic %(topic)s is set to %(value)s, while the sum of the question amounts is %(sum)s")
+                                        % {"topic": topic, "value": total_item.text(), "sum": total})
+                    set_total_to = box.addButton(_("Set %(topic)s total to %(sum)s") % {"topic": topic, "sum": total}, QMessageBox.ButtonRole.AcceptRole)
+                    edit_table = box.addButton(_("Edit the table"), QMessageBox.ButtonRole.RejectRole)
+                    box.exec()
+                    if box.clickedButton() == set_total_to:
+                        total_item.setText(str(total))
+                    else:
+                        return
+            
+            for c in range(1, table.columnCount()):
+                total_item = table.item(0, c)
+                total, random_present = self.column_sum(c)
+                if not random_present and int(total_item.text()) > total:
+                    level = table.horizontalHeaderItem(c).text()
+                    box = QMessageBox(self)
+                    box.setText(_("Mistake in the set amounts of questions!"))
+                    box.setDetailedText(_("Total per level %(level)s is set to %(value)s, while the sum of the question amounts is %(sum)s")
+                                        % {"level": level, "value": total_item.text(), "sum": total})
+                    set_total_to = box.addButton(_("Set %(level)s total to %(sum)s") % {"level": level, "sum": total}, QMessageBox.ButtonRole.AcceptRole)
+                    edit_table = box.addButton(_("Edit the table"), QMessageBox.ButtonRole.RejectRole)
+                    box.exec()
+                    if box.clickedButton() == set_total_to:
+                        total_item.setText(str(total))
+                    else:
+                        return
+        finally:
+            self.questions_table.setEnabled(True)
+            self.generate_tests_button.setEnabled(True)
     
     def column_sum(self, col):
         table = self.questions_table
@@ -252,12 +310,10 @@ class GenerateScreen(QWidget):
             if row == 0 and col == 0:  # If the cell is the grand total
                 return
             if row == 0:  # If the cell is one of the per level totals
-                v, p = self.row_sum(0)
+                total, random_present = self.row_sum(0)
                 level_total_item = table.item(0, 0)
-                if int(level_total_item.text()) == -1 and p:
-                    pass
-                elif v > int(level_total_item.text()):
-                    level_total_item.setText(str(v))
+                if total > int(level_total_item.text()):
+                    level_total_item.setText(str(total))
                 return
             if col == 0:  # If the cell is one of the per topic totals
                 v, p = self.column_sum(0)
@@ -358,6 +414,8 @@ class MainWindow(QMainWindow):
         scan_tests.setVisible(False)
         
         file_menu.addAction(scan_tests)
+        
+        file_menu.addSeparator()
         
         quit_action = QAction(_("&Quit"), self)
         quit_action.triggered.connect(self.close)
