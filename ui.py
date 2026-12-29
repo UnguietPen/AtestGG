@@ -125,11 +125,22 @@ class GenerateScreen(QWidget):
         tables.addLayout(questions_layout)
         main_layout.addLayout(tables)
         
+        footer_layout = QHBoxLayout()
+        
         self.generate_tests_button = QPushButton(_("Generate tests"))
         self.generate_tests_button.clicked.connect(self.generate_tests_button_action)
         self.generate_tests_button.setEnabled(False)
-        self.generate_tests_button.setToolTip("Open question files to generate tests!")
-        main_layout.addWidget(self.generate_tests_button)
+        self.generate_tests_button.setToolTip(_("Open question files to generate tests!"))
+        footer_layout.addWidget(self.generate_tests_button, 7)
+        
+        tests_amount_layout = QHBoxLayout()
+        tests_amount_label = QLabel("Amount of tests")
+        self.tests_amount_spinner = QSpinBox(minimum=1)
+        tests_amount_layout.addWidget(tests_amount_label)
+        tests_amount_layout.addWidget(self.tests_amount_spinner)
+        footer_layout.addLayout(tests_amount_layout, 3)
+        
+        main_layout.addLayout(footer_layout)
     
     def open_header_file_action(self):
         file, i = QFileDialog.getOpenFileName(None, _("Open a file"), str(Path.home()),
