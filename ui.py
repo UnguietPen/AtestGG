@@ -60,12 +60,12 @@ class IntDelegate(QStyledItemDelegate):
             maximum = sum(topics[t]["total"] for t in topics)
         elif row == 0:
             total, random_present = self.screen.column_sum(col)
-            minimum = -1 if random_present else total
+            minimum = total if total else 0
             level = level_names[col - 1]
-            maximum = sum(topics[t].get(level, 0) for t in topics)
+            maximum = levels[level]
         elif col == 0:
             total, random_present = self.screen.row_sum(row)
-            minimum = -1 if random_present else total
+            minimum = total if total else -1
             maximum = topics[topic_names[row - 1]]["total"]
         else:
             minimum = -1
