@@ -19,3 +19,9 @@ def question_counter_old(files):
         else:
             levels_total[level] += 1
     return topics, levels_total
+
+def get_level_old(file):
+    return file[0]
+
+def get_topic_old(file):
+    return file[1:3]

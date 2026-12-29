@@ -2,11 +2,8 @@ from pathlib import Path
 from docx import Document
 from docx.shared import Cm
 from docxcompose.composer import Composer
+from file_tools import get_level_old
 
-folder = Path("~/Documents/AtestGG test/docx/converted").expanduser()
-if Path.exists(folder.joinpath("output.docx")):
-    Path.unlink(folder.joinpath("output.docx"))
-files = sorted(folder.glob("*.docx"))
 
 def add_prefix(file, number, level):
     """
@@ -26,24 +23,23 @@ def add_prefix(file, number, level):
         p._p.remove(new_run._r)
         first_run._r.addprevious(new_run._r)
 
-def merge(files):
-    """
-    This function, as you might have guessed merges the given files into one (shocking, I know)
-    """
-    docs = []
-    for i in range(len(files)):
-        d = Document(files[i])
-        add_prefix(d, i+1, files[i].stem[0])
+def build_test(questions, output, header=None):
+    """Builds tests from the provided question path's. The test starts with a header, if provided"""
+    
+    if not questions:
+        raise ValueError("Nothing to build the test out of!")
+    
+    docs = [Document(header)] if header else []
+    for n, path in enumerate(map(Path, questions), 1):
+        d = Document(path)
+        add_prefix(d, n, get_level_old(path.stem))
         docs.append(d)
-        
-    start = docs[0]
-    composer = Composer(start)
+    
+    composer = Composer(docs[0])
     for d in docs[1:]:
         composer.append(d)
     
-    for s in start.sections:
+    for s in composer.doc.sections:
         s.left_margin = s.right_margin = s.top_margin = s.bottom_margin = Cm(2)
     
-    composer.save(folder.joinpath("output.docx"))
-
-merge(files)
+    composer.save(output)
